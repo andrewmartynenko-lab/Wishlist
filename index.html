@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Мой вишлист</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<meta name="claude:search" content="Вишлист покупок: добавляйте желания с ценой и ссылкой, выбирайте цвет и шрифт и отправляйте список в Telegram или WhatsApp. Wishlist, список желаний и подарков.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#eef1f8;--card:#fff;--ink:#1d2340;--acc:#3b4fd8;--on:#fff;--r:14px;--font:system-ui,sans-serif}
+*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font)}
+main{max-width:34rem;margin:auto;padding:1.25rem}
+h1{margin:.5rem 0 1rem;font-size:2rem;overflow-wrap:anywhere}
+input,select,button,a.btn{font:inherit;border-radius:var(--r);border:2px solid var(--acc);padding:.6rem .8rem;min-width:0}
+input,select{background:var(--card);color:var(--ink);width:100%}
+button,a.btn{background:var(--acc);color:var(--on);cursor:pointer;text-decoration:none;display:inline-block}
+.stack{display:grid;gap:.5rem}
+ul{list-style:none;padding:0}
+li{background:var(--card);border-radius:var(--r);padding:.8rem;margin:.5rem 0;display:flex;gap:.7rem;align-items:center}
+li input{width:1.3rem;height:1.3rem;flex:none;accent-color:var(--acc)}
+li div{flex:1;overflow-wrap:anywhere}
+li a{color:inherit}
+.done div{text-decoration:line-through;opacity:.6}
+li button{background:none;color:var(--ink);border:0}
+.row{display:flex;flex-wrap:wrap;gap:.5rem}
+details{margin:1rem 0}
+summary{cursor:pointer;padding:.4rem 0}
+body{min-height:100vh;background:#000 var(--img,linear-gradient(#000,#000)) center/cover fixed}
+h1{font-size:2.6rem;font-weight:600;color:var(--acc)}
+input,select,li{background:rgba(18,18,20,.82);border:1px solid rgba(255,255,255,.16)}
+li{backdrop-filter:blur(8px)}
+button,a.btn{border-width:1px;font-weight:600}
+#nobg,.file{background:none;color:var(--ink);border:1px solid rgba(255,255,255,.3)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+small{display:block;font:.78rem/1.3 system-ui,sans-serif;opacity:.7;margin:-.25rem 0 .5rem}
+#nobg{justify-self:start;font:500 .8rem/1 system-ui,sans-serif;padding:.45rem .8rem;border-radius:999px;opacity:.85}
+.share{display:flex;gap:1rem;flex-wrap:wrap}
+.share a,.share button{display:grid;justify-items:center;gap:.35rem;background:none;border:0;padding:0;color:var(--ink);text-decoration:none;font:.75rem system-ui,sans-serif}
+.share b{display:grid;place-items:center;width:3.2rem;height:3.2rem;border-radius:50%;border:1px solid var(--acc);background:rgba(18,18,20,.82);color:var(--acc);font-size:1rem}
+li img{width:4rem;height:4rem;object-fit:cover;border-radius:8px;flex:none}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+<main>
+<h1 id="h"></h1>
+<div class="stack">
+<input id="n" placeholder="Что хочется?" aria-label="Название">
+<input id="p" placeholder="Цена, например 50 €" aria-label="Цена">
+<input id="u" placeholder="Ссылка на товар" aria-label="Ссылка">
+<label>Фото желания <input type="file" id="photo" accept="image/*" class="file"></label>
+<small>Если не выбрать, попробуем взять фото по ссылке на товар</small>
+<button id="add">Добавить желание</button>
+</div>
+<ul id="list"></ul>
+<details>
+<summary>Настроить дизайн</summary>
+<div class="stack">
+<input id="title" aria-label="Название списка">
+<small>Заголовок вверху списка и в сообщении друзьям</small>
+<select id="theme" aria-label="Тема"><option value="0">Платина</option><option value="1">Золото</option><option value="2">Изумруд</option><option value="3">Розовое золото</option></select>
+<small>Цвет кнопок и заголовка</small>
+<select id="font" aria-label="Шрифт"><option value="'Cormorant Garamond',Georgia,serif">Премиальный шрифт</option><option value="system-ui,sans-serif">Простой шрифт</option><option value="Georgia,serif">Книжный шрифт</option><option value="'Comic Sans MS',cursive">Рукописный шрифт</option></select>
+<small>Как выглядит весь текст</small>
+<select id="grad" aria-label="Фон"><option value="0">Чистый чёрный</option><option value="1">Полночь</option><option value="2">Бордо</option><option value="3">Изумрудная ночь</option><option value="4">Графит</option></select>
+<small>Градиент фона. Выбор заменяет вашу картинку</small>
+<label>Своя картинка на фон <input type="file" id="file" accept="image/*" class="file"></label>
+<small>Фото из галереи, видно только вам</small>
+<button id="nobg">Убрать картинку</button>
+<small>Возвращает выбранный градиент</small>
+<select id="r" aria-label="Углы"><option value="14px">Мягкие углы</option><option value="0px">Прямые углы</option><option value="28px">Круглые углы</option></select>
+<small>Форма кнопок, полей и карточек</small>
+</div>
+</details>
+<p>Отправить список</p>
+<div class="share">
+<a id="tg" target="_blank" rel="noopener" aria-label="Отправить в Telegram"><b>TG</b>Telegram</a>
+<a id="wa" target="_blank" rel="noopener" aria-label="Отправить в WhatsApp"><b>WA</b>WhatsApp</a>
+<a id="max" target="_blank" rel="noopener" aria-label="Отправить в MAX"><b>M</b>MAX</a>
+<button id="copy" aria-label="Скопировать список"><b>⧉</b>Копировать</button>
+</div>
+<p id="msg" role="status"></p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const T=['#cfd6df','#d8b56a','#4fc08d','#e3a896'].map(c=>['#000','#121214','#f4f1ea',c,'#0a0a0a']);
+const G=['#000,#000','#000,#141c3a','#000,#3a0d18','#000,#0b3326','#000,#2b2b30'];
+let img='';try{img=localStorage.getItem('wishbg')||''}catch(e){}
+let s={title:'Мой вишлист',theme:'0',grad:'0',font:"'Cormorant Garamond',Georgia,serif",r:'14px',items:[]};
+try{Object.assign(s,JSON.parse(localStorage.getItem('wish'))||{})}catch(e){}
+const text=()=>s.title+'\n'+s.items.filter(i=>!i.done).map(i=>'• '+[i.n,i.p,i.u].filter(Boolean).join(', ')).join('\n');
+function draw(){
+ ['bg','card','ink','acc','on'].forEach((k,i)=>document.documentElement.style.setProperty('--'+k,T[s.theme][i]));
+ document.documentElement.style.setProperty('--font',s.font);
+ document.documentElement.style.setProperty('--r',s.r);
+ $('h').textContent=s.title;
+ document.body.style.setProperty('--img',img?`linear-gradient(rgba(0,0,0,.55),rgba(0,0,0,.55)),url(${img})`:`linear-gradient(160deg,${G[s.grad]})`);
+ ['title','theme','grad','font','r'].forEach(k=>{if(document.activeElement!==$(k))$(k).value=s[k]});
+ const L=$('list');L.textContent=s.items.length?'':'Пока пусто. Добавьте первое желание.';
+ s.items.forEach((it,i)=>{
+  const li=document.createElement('li');if(it.done)li.className='done';
+  const c=document.createElement('input');c.type='checkbox';c.checked=it.done;c.setAttribute('aria-label','Куплено');c.onchange=()=>{it.done=c.checked;draw()};
+  const d=document.createElement('div');d.textContent=[it.n,it.p].filter(Boolean).join(', ');
+  if(/^https?:\/\//i.test(it.u)){const a=document.createElement('a');a.href=it.u;a.target='_blank';a.rel='noopener';a.textContent='Открыть товар';d.append(document.createElement('br'),a)}
+  const x=document.createElement('button');x.textContent='Удалить';x.onclick=()=>{s.items.splice(i,1);draw()};
+  li.append(c);
+  if(it.img){const m=new Image();m.alt=it.n;m.referrerPolicy='no-referrer';m.onerror=()=>m.remove();m.src=it.img;li.append(m)}
+  li.append(d,x);L.append(li)});
+ const t=encodeURIComponent(text());
+ $('tg').href='https://t.me/share/url?url='+t;
+ $('wa').href='https://wa.me/?text='+t;
+ $('max').href='https://max.ru/:share?text='+t;
+ try{localStorage.setItem('wish',JSON.stringify(s))}catch(e){$('msg').textContent='Не хватает места: новые изменения не сохранятся. Удалите часть фото.'}
+}
+$('grad').onchange=()=>{s.grad=$('grad').value;img='';try{localStorage.removeItem('wishbg')}catch(e){}draw()};
+$('nobg').onclick=()=>{img='';$('file').value='';try{localStorage.removeItem('wishbg')}catch(e){}draw()};
+$('file').onchange=()=>{const f=$('file').files[0];if(!f)return;const u=URL.createObjectURL(f),p=new Image();
+ p.onload=()=>{const k=Math.min(1,1280/Math.max(p.width,p.height)),c=document.createElement('canvas');c.width=p.width*k;c.height=p.height*k;c.getContext('2d').drawImage(p,0,0,c.width,c.height);img=c.toDataURL('image/jpeg',.8);URL.revokeObjectURL(u);draw();
+  try{localStorage.setItem('wishbg',img);$('msg').textContent='Фон установлен'}catch(e){$('msg').textContent='Фон установлен, но сохранить его не удалось'}};
+ p.onerror=()=>{$('msg').textContent='Не удалось открыть картинку. Выберите JPG или PNG.'};p.src=u};
+const shrink=file=>new Promise((ok,no)=>{const u=URL.createObjectURL(file),p=new Image();
+ p.onload=()=>{const k=Math.min(1,480/Math.max(p.width,p.height)),c=document.createElement('canvas');c.width=p.width*k;c.height=p.height*k;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(p,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.75))};
+ p.onerror=no;p.src=u});
+$('add').onclick=async()=>{const n=$('n').value.trim();if(!n){$('n').focus();return}
+ const it={n,p:$('p').value.trim(),u:$('u').value.trim(),done:false},f=$('photo').files[0];
+ ['n','p','u','photo'].forEach(k=>$(k).value='');
+ let note='';
+ if(f){try{it.img=await shrink(f)}catch(e){note='Это фото не открылось. Попробуйте JPG или PNG.'}}
+ s.items.push(it);draw();
+ if(!f&&/^https?:\/\//i.test(it.u)){
+  $('msg').textContent='Ищем фото по ссылке…';
+  try{const j=await (await fetch('https://api.microlink.io/?url='+encodeURIComponent(it.u))).json();
+   const src=j.data&&j.data.image&&j.data.image.url;
+   if(src){it.img=src;draw()}else note='Фото по ссылке не нашлось. Добавьте желание с фото из галереи.'}
+  catch(e){note='Не удалось загрузить фото по ссылке.'}
+ }
+ $('msg').textContent=note};
+['title','theme','grad','font','r'].forEach(k=>$(k).oninput=()=>{s[k]=$(k).value;draw()});
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(text());$('msg').textContent='Список скопирован'}catch(e){$('msg').textContent=text()}};
+draw();
+const tg=window.Telegram&&Telegram.WebApp;
+if(tg&&tg.initData){
+ tg.ready();tg.expand();
+ $('tg').onclick=e=>{e.preventDefault();tg.openTelegramLink($('tg').href)};
+ ['wa','max'].forEach(id=>$(id).onclick=e=>{e.preventDefault();tg.openLink($(id).href)});
+}
+</script>
+</body>
+</html>
