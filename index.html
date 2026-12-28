@@ -47,19 +47,20 @@ li img{width:4rem;height:4rem;object-fit:cover;border-radius:8px;flex:none}
 <h1 id="h"></h1>
 <div class="stack">
 <input id="n" placeholder="Что хочется?" aria-label="Название">
-<input id="p" placeholder="Цена, например 50 €" aria-label="Цена">
+<input id="p" placeholder="Цена, например 5 000 ₽" aria-label="Цена">
 <input id="u" placeholder="Ссылка на товар" aria-label="Ссылка">
 <label>Фото желания <input type="file" id="photo" accept="image/*" class="file"></label>
 <small>Если не выбрать, попробуем взять фото по ссылке на товар</small>
 <button id="add">Добавить желание</button>
 </div>
+<select id="sort" aria-label="Порядок списка" style="margin-top:1rem"><option value="old">Сначала добавленные раньше</option><option value="new">Сначала новые</option><option value="cheap">Сначала дешевле</option><option value="exp">Сначала дороже</option></select>
 <ul id="list"></ul>
 <details>
 <summary>Настроить дизайн</summary>
 <div class="stack">
 <input id="title" aria-label="Название списка">
 <small>Заголовок вверху списка и в сообщении друзьям</small>
-<select id="theme" aria-label="Тема"><option value="0">Платина</option><option value="1">Золото</option><option value="2">Изумруд</option><option value="3">Розовое золото</option></select>
+<select id="theme" aria-label="Тема"><option value="0">Платина</option><option value="1">Золото</option><option value="2">Изумруд</option><option value="3">Розовое золото</option><option value="4">Бургунди</option></select>
 <small>Цвет кнопок и заголовка</small>
 <select id="font" aria-label="Шрифт"><option value="'Cormorant Garamond',Georgia,serif">Премиальный шрифт</option><option value="system-ui,sans-serif">Простой шрифт</option><option value="Georgia,serif">Книжный шрифт</option><option value="'Comic Sans MS',cursive">Рукописный шрифт</option></select>
 <small>Как выглядит весь текст</small>
@@ -85,12 +86,20 @@ li img{width:4rem;height:4rem;object-fit:cover;border-radius:8px;flex:none}
 <script>
 const $=id=>document.getElementById(id);
 const T=['#cfd6df','#d8b56a','#4fc08d','#e3a896'].map(c=>['#000','#121214','#f4f1ea',c,'#0a0a0a']);
+T.push(['#000','#121214','#f4f1ea','#b8324f','#ffffff']);
 const G=['#000,#000','#000,#141c3a','#000,#3a0d18','#000,#0b3326','#000,#2b2b30'];
 let img='';try{img=localStorage.getItem('wishbg')||''}catch(e){}
 let s={title:'Мой вишлист',theme:'0',grad:'0',font:"'Cormorant Garamond',Georgia,serif",r:'14px',items:[]};
 try{Object.assign(s,JSON.parse(localStorage.getItem('wish'))||{})}catch(e){}
 const text=()=>s.title+'\n'+s.items.filter(i=>!i.done).map(i=>'• '+[i.n,i.p,i.u].filter(Boolean).join(', ')).join('\n');
+const price=p=>{const m=String(p||'').replace(/\s/g,'').replace(/[.,](?=\d{3}(\D|$))/g,'').match(/\d+([.,]\d+)?/);return m?parseFloat(m[0].replace(',','.')):null};
+function sorted(){
+ const a=[...s.items];
+ if(s.sort==='new')a.reverse();
+ if(s.sort==='cheap'||s.sort==='exp')a.sort((x,y)=>{const p=price(x.p),q=price(y.p);return p===null||q===null?(p===null)-(q===null):s.sort==='cheap'?p-q:q-p});
+ return a}
 function draw(){
+ $('sort').value=s.sort||'old';
  ['bg','card','ink','acc','on'].forEach((k,i)=>document.documentElement.style.setProperty('--'+k,T[s.theme][i]));
  document.documentElement.style.setProperty('--font',s.font);
  document.documentElement.style.setProperty('--r',s.r);
@@ -98,12 +107,12 @@ function draw(){
  document.body.style.setProperty('--img',img?`linear-gradient(rgba(0,0,0,.55),rgba(0,0,0,.55)),url(${img})`:`linear-gradient(160deg,${G[s.grad]})`);
  ['title','theme','grad','font','r'].forEach(k=>{if(document.activeElement!==$(k))$(k).value=s[k]});
  const L=$('list');L.textContent=s.items.length?'':'Пока пусто. Добавьте первое желание.';
- s.items.forEach((it,i)=>{
+ sorted().forEach(it=>{
   const li=document.createElement('li');if(it.done)li.className='done';
   const c=document.createElement('input');c.type='checkbox';c.checked=it.done;c.setAttribute('aria-label','Куплено');c.onchange=()=>{it.done=c.checked;draw()};
   const d=document.createElement('div');d.textContent=[it.n,it.p].filter(Boolean).join(', ');
   if(/^https?:\/\//i.test(it.u)){const a=document.createElement('a');a.href=it.u;a.target='_blank';a.rel='noopener';a.textContent='Открыть товар';d.append(document.createElement('br'),a)}
-  const x=document.createElement('button');x.textContent='Удалить';x.onclick=()=>{s.items.splice(i,1);draw()};
+  const x=document.createElement('button');x.textContent='Удалить';x.onclick=()=>{s.items.splice(s.items.indexOf(it),1);draw()};
   li.append(c);
   if(it.img){const m=new Image();m.alt=it.n;m.referrerPolicy='no-referrer';m.onerror=()=>m.remove();m.src=it.img;li.append(m)}
   li.append(d,x);L.append(li)});
@@ -122,6 +131,7 @@ $('file').onchange=()=>{const f=$('file').files[0];if(!f)return;const u=URL.crea
 const shrink=file=>new Promise((ok,no)=>{const u=URL.createObjectURL(file),p=new Image();
  p.onload=()=>{const k=Math.min(1,480/Math.max(p.width,p.height)),c=document.createElement('canvas');c.width=p.width*k;c.height=p.height*k;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(p,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.75))};
  p.onerror=no;p.src=u});
+$('sort').onchange=()=>{s.sort=$('sort').value;draw()};
 $('add').onclick=async()=>{const n=$('n').value.trim();if(!n){$('n').focus();return}
  const it={n,p:$('p').value.trim(),u:$('u').value.trim(),done:false},f=$('photo').files[0];
  ['n','p','u','photo'].forEach(k=>$(k).value='');
