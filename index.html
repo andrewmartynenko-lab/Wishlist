@@ -43,6 +43,7 @@ li img{width:4rem;height:4rem;object-fit:cover;border-radius:8px;flex:none}
 #sort option{background:#121214}
 .sortrow{display:flex;justify-content:flex-end;align-items:baseline;gap:.4rem;margin-top:1.25rem;font:500 .8rem system-ui,sans-serif}
 .sortrow #sort{margin:0}
+[hidden]{display:none!important}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&display=swap" rel="stylesheet">
 </head>
@@ -87,6 +88,7 @@ li img{width:4rem;height:4rem;object-fit:cover;border-radius:8px;flex:none}
 <button id="copy" aria-label="Скопировать список"><b>⧉</b>Копировать</button>
 </div>
 <p id="msg" role="status"></p>
+<small>Список, фото и оформление сохраняются на сервере. Их видят все, у кого есть ваша ссылка.</small>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -97,13 +99,15 @@ let img='';try{img=localStorage.getItem('wishbg')||''}catch(e){}
 let s={title:'Список желаний (вишлист)',theme:'0',grad:'0',font:"'Cormorant Garamond',Georgia,serif",r:'14px',items:[]};
 try{Object.assign(s,JSON.parse(localStorage.getItem('wish'))||{})}catch(e){}
 if(s.title==='Мой '+'вишлист')s.title='Список желаний (вишлист)';
-const text=()=>s.title+'\n'+s.items.filter(i=>!i.done).map(i=>'• '+[i.n,i.p,i.u].filter(Boolean).join(', ')).join('\n');
+let link='',view=false,onDraw=()=>{};
+const body=()=>s.title+'\n'+s.items.filter(i=>!i.done).map(i=>'• '+[i.n,i.p,i.u].filter(Boolean).join(', ')).join('\n');
 const price=p=>{const m=String(p||'').replace(/\s/g,'').replace(/[.,](?=\d{3}(\D|$))/g,'').match(/\d+([.,]\d+)?/);return m?parseFloat(m[0].replace(',','.')):null};
 function sorted(){
  const a=[...s.items];
  if(s.sort==='new')a.reverse();
  if(s.sort==='cheap'||s.sort==='exp')a.sort((x,y)=>{const p=price(x.p),q=price(y.p);return p===null||q===null?(p===null)-(q===null):s.sort==='cheap'?p-q:q-p});
  return a}
+const text=()=>body()+(link?'\n\n'+link:'');
 function draw(){
  $('sort').value=s.sort||'old';
  ['bg','card','ink','acc','on'].forEach((k,i)=>document.documentElement.style.setProperty('--'+k,T[s.theme][i]));
@@ -123,9 +127,11 @@ function draw(){
   if(it.img){const m=new Image();m.alt=it.n;m.referrerPolicy='no-referrer';m.onerror=()=>m.remove();m.src=it.img;li.append(m)}
   li.append(d,x);L.append(li)});
  const t=encodeURIComponent(text());
- $('tg').href='https://t.me/share/url?url='+t;
+ $('tg').href='https://t.me/share/url?url='+(link?encodeURIComponent(link)+'&text='+encodeURIComponent(body()):t);
  $('wa').href='https://wa.me/?text='+t;
  $('max').href='https://max.ru/:share?text='+t;
+ if(view){document.querySelectorAll('#list input,#list button').forEach(e=>e.hidden=true);return}
+ onDraw();
  try{localStorage.setItem('wish',JSON.stringify(s))}catch(e){$('msg').textContent='Не хватает места: новые изменения не сохранятся. Удалите часть фото.'}
 }
 $('grad').onchange=()=>{s.grad=$('grad').value;img='';try{localStorage.removeItem('wishbg')}catch(e){}draw()};
@@ -161,6 +167,54 @@ if(tg&&tg.initData){
  $('tg').onclick=e=>{e.preventDefault();tg.openTelegramLink($('tg').href)};
  ['wa','max'].forEach(id=>$(id).onclick=e=>{e.preventDefault();tg.openLink($(id).href)});
 }
+const API='https://wsjpacbuofsxrkkwsvxg.supabase.co/functions/v1/rapid-worker';
+const BOT='https://t.me/My_wishlist13_bot';
+const say=m=>$('msg').textContent=m;
+async function api(action,extra){
+ const res=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({initData:tg.initData,action,...extra})});
+ if(!res.ok)throw new Error(res.status);
+ return (await res.json()).list}
+const pack=()=>({title:s.title,theme:s.theme,grad:s.grad,font:s.font,r:s.r,items:s.items,bg:img});
+const flag=v=>{try{v?localStorage.setItem('wishdirty','1'):localStorage.removeItem('wishdirty')}catch(e){}};
+function apply(d){
+ const pick=(k,list)=>{if(list.includes(d[k]))s[k]=d[k]};
+ pick('theme',['0','1','2','3','4']);pick('grad',['0','1','2','3','4']);pick('r',['14px','0px','28px']);
+ pick('font',[...$('font').options].map(o=>o.value));
+ if(typeof d.title==='string')s.title=d.title;
+ if(Array.isArray(d.items))s.items=d.items.filter(i=>i&&typeof i.n==='string').map(i=>({...i,u:String(i.u||''),img:/^(https:|data:image\/)/.test(i.img)?i.img:undefined}));
+ img=/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(d.bg)?d.bg:''}
+let sent='',timer,queue=Promise.resolve();
+function push(){
+ queue=queue.then(async()=>{
+  const now=JSON.stringify(pack());if(now===sent)return;
+  try{const list=await api('save',{data:JSON.parse(now)});sent=now;link=BOT+'?startapp='+list.id;flag(false);draw()}
+  catch(e){say(e.message==='413'?'Список слишком большой. Удалите часть фото.':'Не удалось сохранить на сервере. Проверьте интернет.')}
+ })}
+async function start(){
+ const main=document.querySelector('main'),sp=tg.initDataUnsafe.start_param,other=sp==='my'?'':sp;
+ main.inert=true;say('Загружаем список…');
+ try{
+  const mine=await api('mine');
+  if(other&&(!mine||mine.id!==other)){
+   view=true;
+   const list=await api('view',{id:other});
+   main.querySelectorAll('.stack,details,.share,#msg~*').forEach(e=>e.hidden=true);
+   [...main.querySelectorAll('p')].forEach(p=>{if(p.textContent==='Отправить список')p.hidden=true});
+   s={title:'Список не найден',theme:'0',grad:'0',font:s.font,r:s.r,sort:'old',items:[]};img='';
+   if(list)apply(list.data);
+   const own=document.createElement('button');own.textContent='Создать свой список';own.onclick=()=>tg.openTelegramLink(BOT+'?startapp=my');main.append(own);
+   say('');
+  }else{
+   let dirty=false;try{dirty=!!localStorage.getItem('wishdirty')}catch(e){}
+   if(mine){link=BOT+'?startapp='+mine.id;if(!dirty){apply(mine.data);try{img?localStorage.setItem('wishbg',img):localStorage.removeItem('wishbg')}catch(e){}sent=JSON.stringify(pack())}}
+   onDraw=()=>{if(JSON.stringify(pack())===sent)return;flag(true);clearTimeout(timer);timer=setTimeout(push,800)};
+   say('');
+  }
+  draw();main.inert=false;
+ }catch(e){view=false;main.inert=false;say('Нет связи с сервером. Изменения сохраняются только на этом устройстве. Откройте приложение заново позже.');
+  if(other){main.inert=true;say('Не удалось открыть список. Попробуйте позже.')}else{const before=JSON.stringify(pack());onDraw=()=>{if(JSON.stringify(pack())!==before)flag(true)}}}
+}
+if(tg&&tg.initData)start();
 </script>
 </body>
 </html>
