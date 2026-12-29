@@ -81,6 +81,7 @@ li img{width:4rem;height:4rem;object-fit:cover;border-radius:8px;flex:none}
 </div>
 </details>
 <p>Отправить список</p>
+<small id="state"></small>
 <div class="share">
 <a id="tg" target="_blank" rel="noopener" aria-label="Отправить в Telegram"><b>TG</b>Telegram</a>
 <a id="wa" target="_blank" rel="noopener" aria-label="Отправить в WhatsApp"><b>WA</b>WhatsApp</a>
@@ -107,8 +108,9 @@ function sorted(){
  if(s.sort==='new')a.reverse();
  if(s.sort==='cheap'||s.sort==='exp')a.sort((x,y)=>{const p=price(x.p),q=price(y.p);return p===null||q===null?(p===null)-(q===null):s.sort==='cheap'?p-q:q-p});
  return a}
-const text=()=>body()+(link?'\n\n'+link:'');
+const text=()=>link?s.title+'\n'+link:body();
 function draw(){
+ $('state').textContent=view?'':link?'Отправится ссылка на ваш список':'Ссылка ещё не создана: отправится список текстом';
  $('sort').value=s.sort||'old';
  ['bg','card','ink','acc','on'].forEach((k,i)=>document.documentElement.style.setProperty('--'+k,T[s.theme][i]));
  document.documentElement.style.setProperty('--font',s.font);
@@ -127,7 +129,7 @@ function draw(){
   if(it.img){const m=new Image();m.alt=it.n;m.referrerPolicy='no-referrer';m.onerror=()=>m.remove();m.src=it.img;li.append(m)}
   li.append(d,x);L.append(li)});
  const t=encodeURIComponent(text());
- $('tg').href='https://t.me/share/url?url='+(link?encodeURIComponent(link)+'&text='+encodeURIComponent(body()):t);
+ $('tg').href='https://t.me/share/url?url='+(link?encodeURIComponent(link)+'&text='+encodeURIComponent(s.title):t);
  $('wa').href='https://wa.me/?text='+t;
  $('max').href='https://max.ru/:share?text='+t;
  if(view){document.querySelectorAll('#list input,#list button').forEach(e=>e.hidden=true);return}
