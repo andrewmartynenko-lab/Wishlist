@@ -44,6 +44,10 @@ li img{width:4rem;height:4rem;object-fit:cover;border-radius:8px;flex:none}
 .sortrow{display:flex;justify-content:flex-end;align-items:baseline;gap:.4rem;margin-top:1.25rem;font:500 .8rem system-ui,sans-serif}
 .sortrow #sort{margin:0}
 [hidden]{display:none!important}
+li{flex-wrap:wrap}
+li .gift{flex-basis:100%;border:1px solid var(--acc);color:var(--acc);padding:.5rem}
+li .gift:disabled{opacity:.5;cursor:default}
+li .taken{flex-basis:100%;margin:0;color:var(--acc);opacity:1}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&display=swap" rel="stylesheet">
 </head>
@@ -100,7 +104,7 @@ let img='';try{img=localStorage.getItem('wishbg')||''}catch(e){}
 let s={title:'Список желаний (вишлист)',theme:'0',grad:'0',font:"'Cormorant Garamond',Georgia,serif",r:'14px',items:[]};
 try{Object.assign(s,JSON.parse(localStorage.getItem('wish'))||{})}catch(e){}
 if(s.title==='Мой '+'вишлист')s.title='Список желаний (вишлист)';
-let link='',view=false,onDraw=()=>{};
+let link='',view=false,claims={},claim=()=>{},onDraw=()=>{};
 const body=()=>s.title+'\n'+s.items.filter(i=>!i.done).map(i=>'• '+[i.n,i.p,i.u].filter(Boolean).join(', ')).join('\n');
 const price=p=>{const m=String(p||'').replace(/\s/g,'').replace(/[.,](?=\d{3}(\D|$))/g,'').match(/\d+([.,]\d+)?/);return m?parseFloat(m[0].replace(',','.')):null};
 function sorted(){
@@ -110,6 +114,7 @@ function sorted(){
  return a}
 const text=()=>link?s.title+'\n'+link:body();
 function draw(){
+ s.items.forEach(i=>{if(!i.id)i.id=Date.now().toString(36)+Math.random().toString(36).slice(2,8)});
  $('state').textContent=view?'':link?'Отправится ссылка на ваш список':'Ссылка ещё не создана: отправится список текстом';
  $('sort').value=s.sort||'old';
  ['bg','card','ink','acc','on'].forEach((k,i)=>document.documentElement.style.setProperty('--'+k,T[s.theme][i]));
@@ -127,12 +132,16 @@ function draw(){
   const x=document.createElement('button');x.textContent='Удалить';x.onclick=()=>{s.items.splice(s.items.indexOf(it),1);draw()};
   li.append(c);
   if(it.img){const m=new Image();m.alt=it.n;m.referrerPolicy='no-referrer';m.onerror=()=>m.remove();m.src=it.img;li.append(m)}
-  li.append(d,x);L.append(li)});
+  li.append(d,x);
+  if(!view&&claims[it.id]){const b=document.createElement('small');b.className='taken';b.textContent='🎁 Кто-то выбрал это в подарок';li.append(b)}
+  if(view&&!it.done&&it.id){const g=document.createElement('button'),c=claims[it.id];g.className='gift';
+   g.textContent=c==='me'?'Вы дарите это. Отменить':c?'Уже выбрано другим':'Я подарю';g.disabled=c==='other';
+   g.onclick=()=>{g.disabled=true;claim(it.id,c==='me'?'unclaim':'claim')};li.append(g)};L.append(li)});
  const t=encodeURIComponent(text());
  $('tg').href='https://t.me/share/url?url='+(link?encodeURIComponent(link)+'&text='+encodeURIComponent(s.title):t);
  $('wa').href='https://wa.me/?text='+t;
  $('max').href='https://max.ru/:share?text='+t;
- if(view){document.querySelectorAll('#list input,#list button').forEach(e=>e.hidden=true);return}
+ if(view){document.querySelectorAll('#list input,#list button:not(.gift)').forEach(e=>e.hidden=true);return}
  onDraw();
  try{localStorage.setItem('wish',JSON.stringify(s))}catch(e){$('msg').textContent='Не хватает места: новые изменения не сохранятся. Удалите часть фото.'}
 }
@@ -189,7 +198,7 @@ let sent='',timer,queue=Promise.resolve();
 function push(){
  queue=queue.then(async()=>{
   const now=JSON.stringify(pack());if(now===sent)return;
-  try{const list=await api('save',{data:JSON.parse(now)});sent=now;link=BOT+'?startapp='+list.id;flag(false);draw()}
+  try{const list=await api('save',{data:JSON.parse(now)});sent=now;claims=list.claims||{};link=BOT+'?startapp='+list.id;flag(false);draw()}
   catch(e){say(e.message==='413'?'Список слишком большой. Удалите часть фото.':'Не удалось сохранить на сервере. Проверьте интернет.')}
  })}
 async function start(){
@@ -203,12 +212,13 @@ async function start(){
    main.querySelectorAll('.stack,details,.share,#msg~*').forEach(e=>e.hidden=true);
    [...main.querySelectorAll('p')].forEach(p=>{if(p.textContent==='Отправить список')p.hidden=true});
    s={title:'Список не найден',theme:'0',grad:'0',font:s.font,r:s.r,sort:'old',items:[]};img='';
-   if(list)apply(list.data);
+   if(list){apply(list.data);claims=list.claims||{}}
+   claim=async(item,action)=>{try{claims=await api(action,{id:other,item});say('')}catch(e){say('Не удалось отметить подарок. Попробуйте открыть список заново.')}draw()};
    const own=document.createElement('button');own.textContent='Создать свой список';own.onclick=()=>tg.openTelegramLink(BOT+'?startapp=my');main.append(own);
    say('');
   }else{
    let dirty=false;try{dirty=!!localStorage.getItem('wishdirty')}catch(e){}
-   if(mine){link=BOT+'?startapp='+mine.id;if(!dirty){apply(mine.data);try{img?localStorage.setItem('wishbg',img):localStorage.removeItem('wishbg')}catch(e){}sent=JSON.stringify(pack())}}
+   if(mine){claims=mine.claims||{};link=BOT+'?startapp='+mine.id;if(!dirty){apply(mine.data);try{img?localStorage.setItem('wishbg',img):localStorage.removeItem('wishbg')}catch(e){}sent=JSON.stringify(pack())}}
    onDraw=()=>{if(JSON.stringify(pack())===sent)return;flag(true);clearTimeout(timer);timer=setTimeout(push,800)};
    say('');
   }
